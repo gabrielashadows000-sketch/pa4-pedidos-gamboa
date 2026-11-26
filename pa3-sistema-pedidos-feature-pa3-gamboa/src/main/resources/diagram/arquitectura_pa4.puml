@@ -1,0 +1,40 @@
+@startuml
+skinparam shadowing false
+actor Navegador
+
+package "sistema-pedidos-springboot (8081)" {
+  rectangle "Spring Security\n(roles + CSRF)" as Security
+  rectangle "DispatcherServlet" as Dispatcher
+  rectangle "Controller MVC\nPedidoSupervisionController" as Controller
+  rectangle "PedidoRevisionService\n(@Transactional)" as RevService
+  rectangle "PedidoRevisionJdbcRepository\n(Spring JDBC)" as RevRepo
+  rectangle "PedidoReporteClient\n(RestClient)" as Client
+  rectangle "PedidoService +\nInventarioRestClient\n(registro de pedidos)" as PedidoSvc
+}
+
+database "MySQL (pedidosdb)\npedido / pedido_revision" as MySQL
+
+package "pedidos-reportes-service (8083)" {
+  rectangle "Controller REST\n/revisiones, /estadisticas/revisiones" as RCtrl
+  rectangle "Service" as RSvc
+  rectangle "Repository JDBC" as RRepo
+}
+
+package "inventario-service (8082)\ndependencia externa" as Inv {
+  rectangle "ProductoResource" as InvRes
+}
+
+Navegador --> Security : HTTP
+Security --> Dispatcher
+Dispatcher --> Controller
+Controller --> RevService : POST revisar
+RevService --> RevRepo : UPDATE + INSERT\n(1 transacción local)
+RevRepo --> MySQL
+Controller --> Client : GET supervision
+Client --> RCtrl : HTTP/JSON
+RCtrl --> RSvc
+RSvc --> RRepo
+RRepo --> MySQL
+PedidoSvc --> InvRes : HTTP (registro de pedidos)
+PedidoSvc --> MySQL
+@enduml
